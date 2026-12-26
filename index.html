@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>MyTesla BLE</title>
+  <style>
+    :root {
+      --bg: #0c0c0f;
+      --panel: #16161b;
+      --card: #222229;
+      --border: #2e2e38;
+      --text: #f5f5f7;
+      --muted: #8e8e93;
+      --accent: #b81d24;
+      --ok: #30d158;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px 8px;
+    }
+    .title h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+    .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #555; transition: 0.3s; }
+    .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .header-actions { display: flex; gap: 10px; }
+    .icon-btn {
+      width: 42px; height: 42px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--panel);
+      color: var(--text); font-size: 18px; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .icon-btn.connected { border-color: var(--ok); color: var(--ok); }
+
+    /* Zone Visuelle Tesla */
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 10px 20px;
+      background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 32%, transparent) 0%, transparent 68%);
+    }
+    .car-svg {
+      width: 195px;
+      max-height: 330px;
+      filter: drop-shadow(0 18px 28px rgba(0,0,0,0.75));
+      transition: transform 0.25s ease;
+    }
+    .car-hint { font-size: 11px; color: var(--muted); margin-top: 10px; letter-spacing: 0.4px; }
+
+    /* Panneau de commandes */
+    .controls {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      border-radius: 28px 28px 0 0;
+      padding: 20px;
+    }
+    .section-label {
+      font-size: 11px; color: var(--muted); letter-spacing: 1.4px;
+      text-transform: uppercase; margin-bottom: 14px; display: flex; justify-content: space-between;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .cmd-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 16px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.2s, opacity 0.2s;
+    }
+    .cmd-btn:active:not(:disabled) { transform: scale(0.96); border-color: var(--accent); }
+    .cmd-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+    .cmd-btn.full { grid-column: span 2; }
+    .cmd-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(90px);
+      background: #2c2c34; color: #fff; padding: 12px 18px; border-radius: 14px;
+      font-size: 13px; border: 1px solid var(--border); transition: 0.3s; z-index: 100;
+      max-width: 90%; text-align: center;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Modal Admin */
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+      backdrop-filter: blur(6px);
+    }
+    .modal.open { display: flex; }
+    .modal-body {
+      background: var(--panel); width: 100%; max-width: 520px; max-height: 90dvh;
+      overflow-y: auto; border-radius: 26px 26px 0 0; padding: 22px;
+      border-top: 1px solid var(--border);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .modal-header h2 { margin: 0; font-size: 18px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.8px; }
+    input[type="text"], input[type="password"] {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 15px; outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    .swatches { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+    .swatch {
+      width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.2); transition: 0.2s;
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 12px rgba(255,255,255,0.35); }
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 14px;
+    }
+    .action-btn {
+      width: 100%; padding: 14px; border-radius: 14px; border: none;
+      font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 12px;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .log-box {
+      margin-top: 14px; background: #070709; border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px; font-family: monospace; font-size: 11px;
+      color: #9be5a8; max-height: 150px; overflow-y: auto; white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title">
+      <h1 id="carTitle">Ma Tesla</h1>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Déconnecté</span></div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnConnect" title="Connexion Bluetooth">ᛒ</button>
+      <button class="icon-btn" id="btnAdmin" title="Admin">⚙️</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- Silhouette Tesla vue de dessus interactive -->
+    <svg class="car-svg" viewBox="0 0 220 420" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1b222c"/>
+          <stop offset="50%" stop-color="#0a0d12"/>
+          <stop offset="100%" stop-color="#1d2430"/>
+        </linearGradient>
+      </defs>
+      <!-- Carrosserie (couleur dynamique) -->
+      <path id="carBody" fill="#b81d24" stroke="rgba(255,255,255,0.22)" stroke-width="2"
+        d="M110,16 C155,16 184,38 190,82 L194,160 L194,310 C192,364 176,396 110,404 C44,396 28,364 26,310 L26,160 L30,82 C36,38 65,16 110,16 Z"/>
+      <!-- Rétroviseurs -->
+      <path id="mirrorL" fill="#b81d24" d="M26,125 L8,132 L10,145 L26,142 Z"/>
+      <path id="mirrorR" fill="#b81d24" d="M194,125 L212,132 L210,145 L194,142 Z"/>
+      <!-- Pare-brise + Toit panoramique + Lunette arrière -->
+      <path fill="url(#glass)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"
+        d="M52,115 C74,98 146,98 168,115 L172,295 C154,344 66,344 48,295 Z"/>
+      <!-- Lignes capot & coffre -->
+      <path stroke="rgba(0,0,0,0.35)" stroke-width="2" fill="none" d="M46,105 Q110,88 174,105"/>
+      <path stroke="rgba(0,0,0,0.35)" stroke-width="2" fill="none" d="M48,348 Q110,362 172,348"/>
+      <!-- Phares -->
+      <path stroke="rgba(255,255,255,0.75)" stroke-width="3" stroke-linecap="round" fill="none" d="M48,40 Q62,28 76,30"/>
+      <path stroke="rgba(255,255,255,0.75)" stroke-width="3" stroke-linecap="round" fill="none" d="M172,40 Q158,28 144,30"/>
+      <!-- Feux arrière -->
+      <path stroke="#ff3b30" stroke-width="3" stroke-linecap="round" fill="none" d="M44,386 Q64,395 82,394"/>
+      <path stroke="#ff3b30" stroke-width="3" stroke-linecap="round" fill="none" d="M176,386 Q156,395 138,394"/>
+      <!-- Zones tactiles discrètes sur les 4 portes -->
+      <circle cx="24" cy="185" r="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.35)" style="cursor:pointer" onclick="triggerCmd('FL','Avant Gauche')"/>
+      <circle cx="196" cy="185" r="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.35)" style="cursor:pointer" onclick="triggerCmd('FR','Avant Droite')"/>
+      <circle cx="24" cy="268" r="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.35)" style="cursor:pointer" onclick="triggerCmd('RL','Arrière Gauche')"/>
+      <circle cx="196" cy="268" r="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.35)" style="cursor:pointer" onclick="triggerCmd('RR','Arrière Droite')"/>
+    </svg>
+    <div class="car-hint" id="bleHint">Configure ton VIN dans ⚙️ Admin</div>
+  </main>
+
+  <section class="controls">
+    <div class="section-label">
+      <span>Ouvrants Bluetooth</span>
+      <span id="sessionBadge">Session : inactive</span>
+    </div>
+    <div class="grid" id="cmdGrid">
+      <button class="cmd-btn" data-cmd="FL" disabled onclick="triggerCmd('FL','Avant Gauche')"><span class="cmd-dot"></span>Avant Gauche</button>
+      <button class="cmd-btn" data-cmd="FR" disabled onclick="triggerCmd('FR','Avant Droite')"><span class="cmd-dot"></span>Avant Droite</button>
+      <button class="cmd-btn" data-cmd="RL" disabled onclick="triggerCmd('RL','Arrière Gauche')"><span class="cmd-dot"></span>Arrière Gauche</button>
+      <button class="cmd-btn" data-cmd="RR" disabled onclick="triggerCmd('RR','Arrière Droite')"><span class="cmd-dot"></span>Arrière Droite</button>
+      <button class="cmd-btn trunk-btn" data-cmd="FRUNK" disabled onclick="triggerCmd('FRUNK','Coffre Avant')">Coffre Avant</button>
+      <button class="cmd-btn trunk-btn" data-cmd="TRUNK" disabled onclick="triggerCmd('TRUNK','Coffre Arrière')">Coffre Arrière</button>
+      <button class="cmd-btn full charge-btn" data-cmd="CHARGE" disabled onclick="triggerCmd('CHARGE','Trappe de charge')">⚡ Ouvrir Trappe de charge</button>
+    </div>
+  </section>
+
+  <!-- Modal Admin -->
+  <div class="modal" id="adminModal">
+    <div class="modal-body">
+      <div class="modal-header">
+        <h2>Configuration Admin</h2>
+        <button class="icon-btn" onclick="closeAdmin()">✕</button>
+      </div>
+
+      <label>Numéro VIN (17 caractères — détection auto du modèle)</label>
+      <input type="text" id="vinInput" maxlength="17" placeholder="ex: LRWYGCFS5PC000000" oninput="previewVin()" />
+      <div style="font-size:12px;color:var(--muted);margin-top:6px" id="vinPreview">Modèle détecté : —</div>
+
+      <label>Couleur Tesla</label>
+      <div class="swatches" id="colorSwatches"></div>
+
+      <label>Modules visibles</label>
+      <div class="toggle-row">
+        <span>Afficher Coffres (Avant / Arrière)</span>
+        <input type="checkbox" id="chkTrunks" checked />
+      </div>
+      <div class="toggle-row">
+        <span>Afficher Trappe de charge</span>
+        <input type="checkbox" id="chkCharge" checked />
+      </div>
+      <div class="toggle-row">
+        <span>Scan Bluetooth élargi (si filtre nom bloqué)</span>
+        <input type="checkbox" id="chkWideScan" />
+      </div>
+
+      <label>Code PIN Admin (défaut : 0000)</label>
+      <input type="password" id="pinInput" maxlength="8" placeholder="Nouveau code PIN" />
+
+      <button class="action-btn btn-outline" onclick="pairNfcKey()">📡 1. Appairer cet iPhone (Carte NFC)</button>
+      <button class="action-btn btn-primary" onclick="saveAdmin()">Enregistrer</button>
+
+      <label>Journal technique BLE (Debug)</label>
+      <div class="log-box" id="logBox">Prêt.\n</div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+<script>
+// ==================== CONSTANTES TESLA BLE ====================
+const TESLA_SERVICE = '00000211-b2d1-43f0-9b88-960cebf8b91e';
+const TESLA_TX      = '00000212-b2d1-43f0-9b88-960cebf8b91e';
+const TESLA_RX      = '00000213-b2d1-43f0-9b88-960cebf8b91e';
+
+const TESLA_COLORS = [
+  { name: 'Rouge Ultra', hex: '#b81d24' },
+  { name: 'Blanc Nacré', hex: '#e6e8ec' },
+  { name: 'Gris Quicksilver', hex: '#8c9298' },
+  { name: 'Gris Stealth', hex: '#3e424b' },
+  { name: 'Bleu Outremer', hex: '#1e3a8a' },
+  { name: 'Noir Uni', hex: '#1c1c20' },
+];
+
+let cfg = {
+  vin: '', color: '#b81d24', trunks: true, charge: true, wideScan: false, pin: '0000'
+};
+
+let bleDevice = null, txChar = null, rxChar = null;
+let rxBuffer = new Uint8Array(0);
+let session = null; // { carPubRaw, epoch, clockTime, counter, syncedAt, hmacKey }
+let pendingResolve = null;
+
+// ==================== OUTILS UI & LOGS ====================
+function log(msg) {
+  const box = document.getElementById('logBox');
+  const t = new Date().toLocaleTimeString();
+  box.textContent += `[${t}] ${msg}\n`;
+  box.scrollTop = box.scrollHeight;
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3200);
+}
+function decodeModel(vin) {
+  const v = (vin || '').trim().toUpperCase();
+  if (v.length < 4) return 'Ma Tesla';
+  const map = { '3': 'Tesla Model 3', 'Y': 'Tesla Model Y', 'S': 'Tesla Model S', 'X': 'Tesla Model X', 'C': 'Tesla Cybertruck' };
+  return map[v[3]] || 'Ma Tesla';
+}
+function toHex(u8) { return [...u8].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function concatBytes(...arrs) {
+  const total = arrs.reduce((s, a) => s + a.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const a of arrs) { out.set(a, off); off += a.length; }
+  return out;
+}
+
+// ==================== PROTOBUF MINI-MOTEUR ====================
+function pbVarint(n) {
+  let v = n >>> 0, out = [];
+  while (v > 0x7f) { out.push((v & 0x7f) | 0x80); v >>>= 7; }
+  out.push(v);
+  return new Uint8Array(out);
+}
+function pbFixed32(n) {
+  const v = n >>> 0;
+  return new Uint8Array([v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff]);
+}
+function pbFieldVarint(num, val) { return concatBytes(pbVarint((num << 3) | 0), pbVarint(val)); }
+function pbFieldFixed32(num, val) { return concatBytes(pbVarint((num << 3) | 5), pbFixed32(val)); }
+function pbFieldBytes(num, bytes) { return concatBytes(pbVarint((num << 3) | 2), pbVarint(bytes.length), bytes); }
+function u32BE(n) {
+  const v = n >>> 0;
+  return new Uint8Array([(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff]);
+}
+
+function parsePb(bytes) {
+  const fields = {};
+  let i = 0;
+  while (i < bytes.length) {
+    let tag = 0, shift = 0;
+    while (i < bytes.length) { const b = bytes[i++]; tag |= (b & 0x7f) << shift; if (!(b & 0x80)) break; shift += 7; }
+    const num = tag >>> 3, wire = tag & 7;
+    if (wire === 0) {
+      let val = 0; shift = 0;
+      while (i < bytes.length) { const b = bytes[i++]; val |= (b & 0x7f) << shift; if (!(b & 0x80)) break; shift += 7; }
+      fields[num] = val >>> 0;
+    } else if (wire === 2) {
+      let len = 0; shift = 0;
+      while (i < bytes.length) { const b = bytes[i++]; len |= (b & 0x7f) << shift; if (!(b & 0x80)) break; shift += 7; }
+      fields[num] = bytes.slice(i, i + len);
+      i += len;
+    } else if (wire === 5) {
+      fields[num] = (bytes[i] | (bytes[i+1] << 8) | (bytes[i+2] << 16) | (bytes[i+3] << 24)) >>> 0;
+      i += 4;
+    } else if (wire === 1) { i += 8; } else { break; }
+  }
+  return fields;
+}
+
+// ==================== CRYPTOGRAPHIE WEBCRYPTO (P-256) ====================
+async function computeBleName(vin) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(vin.trim().toUpperCase())));
+  return 'S' + toHex(hash).slice(0, 16) + 'C';
+}
+
+async function getOrCreateKeyPair() {
+  const saved = localStorage.getItem('tesla_ecdh_jwk');
+  if (saved) {
+    const jwk = JSON.parse(saved);
+    const priv = await crypto.subtle.importKey('jwk', jwk.priv, { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const pub  = await crypto.subtle.importKey('jwk', jwk.pub,  { name: 'ECDH', namedCurve: 'P-256' }, true, []);
+    const pubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', pub));
+    return { priv, pub, pubRaw };
+  }
+  const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const privJwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const pubJwk  = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  localStorage.setItem('tesla_ecdh_jwk', JSON.stringify({ priv: privJwk, pub: pubJwk }));
+  const pubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+  log('Nouvelle paire de clés P-256 générée localement.');
+  return { priv: kp.privateKey, pub: kp.publicKey, pubRaw };
+}
+
+async function deriveHmacKey(carPubRaw) {
+  const { priv } = await getOrCreateKeyPair();
+  const carPub = await crypto.subtle.importKey('raw', carPubRaw, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const sharedBits = await crypto.subtle.deriveBits({ name: 'ECDH', public: carPub }, priv, 256);
+  const sha1 = new Uint8Array(await crypto.subtle.digest('SHA-1', sharedBits));
+  const K = sha1.slice(0, 16);
+  const kHmac = await crypto.subtle.importKey('raw', K, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const cmdKeyRaw = await crypto.subtle.sign('HMAC', kHmac, new TextEncoder().encode('authenticated command'));
+  return await crypto.subtle.importKey('raw', cmdKeyRaw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+}
+
+// ==================== COMMUNICATION BLE ====================
+function setConnectedUI(connected) {
+  document.getElementById('statusDot').classList.toggle('on', connected);
+  document.getElementById('btnConnect').classList.toggle('connected', connected);
+  document.getElementById('statusText').textContent = connected ? 'Connecté en Bluetooth' : 'Déconnecté';
+  document.querySelectorAll('.cmd-btn').forEach(b => b.disabled = !connected);
+  if (!connected) {
+    session = null;
+    document.getElementById('sessionBadge').textContent = 'Session : inactive';
+  }
+}
+
+async function sendFramed(payload) {
+  if (!txChar) throw new Error('Bluetooth non connecté');
+  const framed = new Uint8Array(2 + payload.length);
+  framed[0] = (payload.length >> 8) & 0xff;
+  framed[1] = payload.length & 0xff;
+  framed.set(payload, 2);
+  log(`TX (${payload.length}o): ${toHex(payload).slice(0, 44)}...`);
+  for (let i = 0; i < framed.length; i += 20) {
+    const chunk = framed.slice(i, i + 20);
+    if (txChar.writeValueWithResponse) await txChar.writeValueWithResponse(chunk);
+    else await txChar.writeValue(chunk);
+  }
+}
+
+function onRxData(event) {
+  const chunk = new Uint8Array(event.target.value.buffer);
+  rxBuffer = concatBytes(rxBuffer, chunk);
+  while (rxBuffer.length >= 2) {
+    const len = (rxBuffer[0] << 8) | rxBuffer[1];
+    if (rxBuffer.length < 2 + len) break;
+    const msg = rxBuffer.slice(2, 2 + len);
+    rxBuffer = rxBuffer.slice(2 + len);
+    log(`RX (${len}o): ${toHex(msg).slice(0, 52)}...`);
+    if (pendingResolve) { const r = pendingResolve; pendingResolve = null; r(msg); }
+  }
+}
+
+function sendAndWait(payload, timeoutMs = 4500) {
+  return new Promise(async (resolve, reject) => {
+    const timer = setTimeout(() => { pendingResolve = null; reject(new Error('Délai réponse Tesla dépassé')); }, timeoutMs);
+    pendingResolve = (msg) => { clearTimeout(timer); resolve(msg); };
+    try { await sendFramed(payload); } catch (e) { clearTimeout(timer); pendingResolve = null; reject(e); }
+  });
+}
+
+async function connectTesla() {
+  if (!navigator.bluetooth) {
+    toast('Ouvre cette page dans l’app Bluefy (iPhone) ou Chrome (Android)');
+    return;
+  }
+  if (cfg.vin.length !== 17 && !cfg.wideScan) {
+    toast('Entre d’abord ton VIN (17 caractères) dans ⚙️ Admin');
+    return;
+  }
+  try {
+    const bleName = cfg.vin.length === 17 ? await computeBleName(cfg.vin) : '';
+    log(`Scan BLE (${cfg.wideScan ? 'élargi' : bleName})...`);
+    const opts = cfg.wideScan
+      ? { filters: [{ services: [TESLA_SERVICE] }] }
+      : { filters: [{ name: bleName }], optionalServices: [TESLA_SERVICE] };
+
+    bleDevice = await navigator.bluetooth.requestDevice(opts);
+    bleDevice.addEventListener('gattserverdisconnected', () => { setConnectedUI(false); log('Déconnecté.'); });
+
+    const server = await bleDevice.gatt.connect();
+    const service = await server.getPrimaryService(TESLA_SERVICE);
+    txChar = await service.getCharacteristic(TESLA_TX);
+    rxChar = await service.getCharacteristic(TESLA_RX);
+    await rxChar.startNotifications();
+    rxChar.addEventListener('characteristicvaluechanged', onRxData);
+
+    setConnectedUI(true);
+    toast('Connecté à ta Tesla !');
+    log('Connecté au service VCSEC.');
+    await handshakeSession().catch(e => log('Handshake (normal avant appairage NFC) : ' + e.message));
+  } catch (e) {
+    log('Erreur connexion : ' + e.message);
+    toast('Connexion annulée ou échouée');
+  }
+}
+
+// ==================== HANDSHAKE & COMMANDES TESLA ====================
+async function handshakeSession() {
+  const { pubRaw } = await getOrCreateKeyPair();
+  const routingAddr = crypto.getRandomValues(new Uint8Array(16));
+  const reqUuid = crypto.getRandomValues(new Uint8Array(16));
+
+  const toDest = pbFieldVarint(1, 2); // DOMAIN_VEHICLE_SECURITY = 2
+  const fromDest = pbFieldBytes(2, routingAddr);
+  const infoReq = pbFieldBytes(1, pubRaw);
+
+  const routable = concatBytes(
+    pbFieldBytes(6, toDest),
+    pbFieldBytes(7, fromDest),
+    pbFieldBytes(14, infoReq),
+    pbFieldBytes(50, reqUuid)
+  );
+
+  const reply = await sendAndWait(routable);
+  const parsed = parsePb(reply);
+  if (!parsed[15]) throw new Error('Pas de SessionInfo reçue (clé non appairée ?)');
+  const si = parsePb(parsed[15]);
+  const hmacKey = await deriveHmacKey(si[2]);
+  session = {
+    counter: si[1] || 0,
+    carPubRaw: si[2],
+    epoch: si[3],
+    clockTime: si[4] || 0,
+    syncedAt: Math.floor(Date.now() / 1000),
+    hmacKey
+  };
+  document.getElementById('sessionBadge').textContent = 'Session : chiffrée ✓';
+  log(`Session OK (counter=${session.counter}, clock=${session.clockTime})`);
+}
+
+async function pairNfcKey() {
+  if (!txChar) { toast('Connecte-toi d’abord en Bluetooth (icône ᛒ)'); return; }
+  try {
+    const { pubRaw } = await getOrCreateKeyPair();
+    const routingAddr = crypto.getRandomValues(new Uint8Array(16));
+    const reqUuid = crypto.getRandomValues(new Uint8Array(16));
+
+    // UnsignedMessage -> WhitelistOperation(16) -> addKeyToWhitelistAndAddPermissions(5)
+    const pubKeyMsg = pbFieldBytes(1, pubRaw);
+    const permChange = concatBytes(pbFieldBytes(1, pubKeyMsg), pbFieldVarint(4, 2)); // ROLE_OWNER=2
+    const keyMeta = pbFieldVarint(1, 7); // KEY_FORM_FACTOR_IOS_DEVICE=7
+    const wlOp = concatBytes(pbFieldBytes(5, permChange), pbFieldBytes(6, keyMeta));
+    const unsignedMsg = pbFieldBytes(16, wlOp);
+
+    // RoutableMessage avec Present_Key
+    const routable = concatBytes(
+      pbFieldBytes(6, pbFieldVarint(1, 2)),
+      pbFieldBytes(7, pbFieldBytes(2, routingAddr)),
+      pbFieldBytes(10, unsignedMsg),
+      pbFieldBytes(13, concatBytes(pbFieldBytes(1, pbFieldBytes(1, pubRaw)), pbFieldBytes(2, new Uint8Array(0)))),
+      pbFieldBytes(50, reqUuid)
+    );
+
+    await sendFramed(routable);
+    toast('Pose ta carte NFC sur la console centrale !');
+    log('Requête d’appairage NFC envoyée.');
+  } catch (e) {
+    log('Erreur appairage : ' + e.message);
+    toast('Erreur : ' + e.message);
+  }
+}
+
+async function triggerCmd(target, label) {
+  if (!txChar) { toast('Connecte-toi en Bluetooth d’abord'); return; }
+  try {
+    if (!session) await handshakeSession();
+    const { pubRaw } = await getOrCreateKeyPair();
+    const fieldMap = { FL: 1, FR: 2, RL: 3, RR: 4, TRUNK: 5, FRUNK: 6, CHARGE: 7 };
+    const fieldNum = fieldMap[target];
+
+    // ClosureMoveRequest (field 4 dans UnsignedMessage), OPEN = 3
+    const closureReq = pbFieldVarint(fieldNum, 3);
+    const unsignedMsg = pbFieldBytes(4, closureReq);
+
+    session.counter += 1;
+    const elapsed = Math.floor(Date.now() / 1000) - session.syncedAt;
+    const expiresAt = (session.clockTime + elapsed + 15) >>> 0;
+
+    // Metadata TLV pour HMAC_PERSONALIZED (tags triés 0..5 + 0xFF + payload)
+    const vinBytes = new TextEncoder().encode(cfg.vin.trim().toUpperCase());
+    const tlv = (tag, val) => concatBytes(new Uint8Array([tag, val.length]), val);
+    const meta = concatBytes(
+      tlv(0, new Uint8Array([8])),      // SIGNATURE_TYPE_HMAC_PERSONALIZED = 8
+      tlv(1, new Uint8Array([2])),      // DOMAIN_VEHICLE_SECURITY = 2
+      tlv(2, vinBytes),                 // PERSONALIZATION = VIN
+      tlv(3, session.epoch),            // EPOCH
+      tlv(4, u32BE(expiresAt)),         // EXPIRES_AT
+      tlv(5, u32BE(session.counter)),   // COUNTER
+      new Uint8Array([0xff]),
+      unsignedMsg
+    );
+
+    const tagBytes = new Uint8Array(await crypto.subtle.sign('HMAC', session.hmacKey, meta));
+
+    // SignatureData: signer_identity(1), HMAC_Personalized_data(8)
+    const hmacData = concatBytes(
+      pbFieldBytes(1, session.epoch),
+      pbFieldVarint(2, session.counter),
+      pbFieldFixed32(3, expiresAt),
+      pbFieldBytes(4, tagBytes)
+    );
+    const sigData = concatBytes(
+      pbFieldBytes(1, pbFieldBytes(1, pubRaw)),
+      pbFieldBytes(8, hmacData)
+    );
+
+    const routingAddr = crypto.getRandomValues(new Uint8Array(16));
+    const reqUuid = crypto.getRandomValues(new Uint8Array(16));
+    const routable = concatBytes(
+      pbFieldBytes(6, pbFieldVarint(1, 2)),
+      pbFieldBytes(7, pbFieldBytes(2, routingAddr)),
+      pbFieldBytes(10, unsignedMsg),
+      pbFieldBytes(13, sigData),
+      pbFieldBytes(50, reqUuid)
+    );
+
+    await sendFramed(routable);
+    toast(`Commande envoyée : ${label}`);
+  } catch (e) {
+    log(`Erreur ${target} : ${e.message}`);
+    toast('Erreur : ' + e.message);
+  }
+}
+
+// ==================== ADMIN & PERSISTANCE ====================
+function applyConfig() {
+  document.documentElement.style.setProperty('--accent', cfg.color);
+  document.getElementById('carBody').setAttribute('fill', cfg.color);
+  document.getElementById('mirrorL').setAttribute('fill', cfg.color);
+  document.getElementById('mirrorR').setAttribute('fill', cfg.color);
+  document.getElementById('carTitle').textContent = decodeModel(cfg.vin);
+  document.querySelectorAll('.trunk-btn').forEach(b => b.style.display = cfg.trunks ? 'flex' : 'none');
+  document.querySelectorAll('.charge-btn').forEach(b => b.style.display = cfg.charge ? 'flex' : 'none');
+
+  if (cfg.vin.length === 17) {
+    computeBleName(cfg.vin).then(name => {
+      document.getElementById('bleHint').textContent = `ID BLE ciblé : ${name}`;
+    });
+  } else {
+    document.getElementById('bleHint').textContent = 'Configure ton VIN dans ⚙️ Admin';
+  }
+}
+
+function previewVin() {
+  const v = document.getElementById('vinInput').value.trim().toUpperCase();
+  document.getElementById('vinPreview').textContent = `Modèle détecté : ${decodeModel(v)} (${v.length}/17)`;
+}
+
+function openAdmin() {
+  const entered = prompt('Code PIN Admin :');
+  if (entered !== cfg.pin) { if (entered !== null) toast('Code PIN incorrect'); return; }
+  document.getElementById('vinInput').value = cfg.vin;
+  document.getElementById('chkTrunks').checked = cfg.trunks;
+  document.getElementById('chkCharge').checked = cfg.charge;
+  document.getElementById('chkWideScan').checked = cfg.wideScan;
+  document.getElementById('pinInput').value = '';
+  previewVin();
+  renderSwatches();
+  document.getElementById('adminModal').classList.add('open');
+}
+
+function closeAdmin() { document.getElementById('adminModal').classList.remove('open'); }
+
+function renderSwatches() {
+  const container = document.getElementById('colorSwatches');
+  container.innerHTML = '';
+  TESLA_COLORS.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'swatch' + (cfg.color === c.hex ? ' active' : '');
+    el.style.background = c.hex;
+    el.title = c.name;
+    el.onclick = () => { cfg.color = c.hex; renderSwatches(); applyConfig(); };
+    container.appendChild(el);
+  });
+}
+
+function saveAdmin() {
+  cfg.vin = document.getElementById('vinInput').value.trim().toUpperCase();
+  cfg.trunks = document.getElementById('chkTrunks').checked;
+  cfg.charge = document.getElementById('chkCharge').checked;
+  cfg.wideScan = document.getElementById('chkWideScan').checked;
+  const newPin = document.getElementById('pinInput').value.trim();
+  if (newPin.length >= 4) cfg.pin = newPin;
+  localStorage.setItem('mytesla_cfg', JSON.stringify(cfg));
+  applyConfig();
+  closeAdmin();
+  toast('Configuration enregistrée');
+}
+
+// Initialisation
+(function init() {
+  const saved = localStorage.getItem('mytesla_cfg');
+  if (saved) cfg = { ...cfg, ...JSON.parse(saved) };
+  applyConfig();
+  document.getElementById('btnConnect').onclick = connectTesla;
+  document.getElementById('btnAdmin').onclick = openAdmin;
+})();
+</script>
+</body>
+</html>
