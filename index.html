@@ -3,318 +3,1067 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>MyTesla BLE</title>
+  <meta name="theme-color" content="#000000" />
+  <title>Tesla BLE Control</title>
   <style>
     :root {
-      --bg: #0c0c0f;
-      --panel: #16161b;
-      --card: #222229;
-      --border: #2e2e38;
+      --bg: #050507;
+      --surface: #111114;
+      --surface-2: #1a1a1f;
+      --glass: rgba(24, 24, 29, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.11);
       --text: #f5f5f7;
-      --muted: #8e8e93;
+      --text-dim: #8e8e93;
       --accent: #b81d24;
+      --accent-light: #e23840;
+      --accent-dark: #5e0c10;
+      --accent-rgb: 184, 29, 36;
       --ok: #30d158;
+      --warn: #ff9f0a;
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      padding: 0;
+      min-height: 100dvh;
+      background: #000;
       color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Cadre centré sur PC, plein écran sur iPhone */
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(var(--accent-rgb), 0.14), transparent 55%),
+        #020203;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
+      position: relative;
+      background: linear-gradient(180deg, #0b0b0e 0%, #050507 52%, #0c0c0f 100%);
       padding-top: env(safe-area-inset-top);
       padding-bottom: env(safe-area-inset-bottom);
+      overflow: hidden;
     }
+
+    @media (min-width: 500px) {
+      body { padding: 20px 0; }
+      .app-shell {
+        min-height: min(860px, calc(100dvh - 40px));
+        border-radius: 38px;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255,255,255,0.03) inset;
+      }
+    }
+
+    /* ==================== HEADER ==================== */
     header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      padding: 16px 20px 8px;
+      align-items: flex-start;
+      padding: 20px 22px 6px;
+      z-index: 10;
     }
-    .title h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
-    .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 3px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #555; transition: 0.3s; }
-    .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-    .header-actions { display: flex; gap: 10px; }
-    .icon-btn {
-      width: 42px; height: 42px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--panel);
-      color: var(--text); font-size: 18px; cursor: pointer;
-      display: grid; place-items: center;
-    }
-    .icon-btn.connected { border-color: var(--ok); color: var(--ok); }
 
-    /* Zone Visuelle Tesla */
+    .vehicle-info h1 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.6px;
+      line-height: 1.15;
+    }
+
+    .vehicle-sub {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11.5px;
+      color: var(--text-dim);
+      transition: all 0.3s ease;
+    }
+    .status-pill.connected {
+      background: rgba(48, 209, 88, 0.12);
+      border-color: rgba(48, 209, 88, 0.35);
+      color: #63e685;
+    }
+    .status-pill.demo {
+      background: rgba(255, 159, 10, 0.12);
+      border-color: rgba(255, 159, 10, 0.35);
+      color: #ffb340;
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #636366;
+    }
+    .status-pill.connected .status-dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+    .status-pill.demo .status-dot {
+      background: var(--warn);
+      box-shadow: 0 0 8px var(--warn);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .icon-circle:active { transform: scale(0.92); }
+    .icon-circle.connected {
+      border-color: rgba(48, 209, 88, 0.5);
+      background: rgba(48, 209, 88, 0.14);
+      color: var(--ok);
+    }
+    .icon-circle.scanning {
+      animation: pulseRing 1.4s infinite;
+      border-color: rgba(var(--accent-rgb), 0.7);
+    }
+
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.5); }
+      70% { box-shadow: 0 0 0 10px rgba(var(--accent-rgb), 0); }
+      100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0); }
+    }
+
+    /* ==================== STUDIO STAGE (VOITURE + BOUTONS FLOTTANTS) ==================== */
     .stage {
       flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 10px;
+      min-height: 440px;
+    }
+
+    /* Halo lumineux studio au sol */
+    .studio-glow {
+      position: absolute;
+      width: 340px;
+      height: 420px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(var(--accent-rgb), 0.26) 0%, rgba(var(--accent-rgb), 0.06) 45%, transparent 72%);
+      filter: blur(18px);
+      pointer-events: none;
+      transition: background 0.5s ease;
+    }
+
+    .stage-wrapper {
+      position: relative;
+      width: 340px;
+      height: 430px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tesla-svg {
+      width: 240px;
+      height: 390px;
+      overflow: visible;
+      filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.85));
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Animations des portes */
+    .door-panel {
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+    }
+    #door-FL { transform-origin: 84px 168px; }
+    #door-FR { transform-origin: 236px 168px; }
+    #door-RL { transform-origin: 84px 264px; }
+    #door-RR { transform-origin: 236px 264px; }
+
+    #door-FL.open { transform: rotate(34deg); filter: drop-shadow(-4px 6px 8px rgba(var(--accent-rgb), 0.5)); }
+    #door-FR.open { transform: rotate(-34deg); filter: drop-shadow(4px 6px 8px rgba(var(--accent-rgb), 0.5)); }
+    #door-RL.open { transform: rotate(32deg); filter: drop-shadow(-4px 6px 8px rgba(var(--accent-rgb), 0.5)); }
+    #door-RR.open { transform: rotate(-32deg); filter: drop-shadow(4px 6px 8px rgba(var(--accent-rgb), 0.5)); }
+
+    .zone-glow {
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+    }
+    .zone-glow.active { opacity: 1; }
+
+    .headlights, .taillights {
+      transition: opacity 0.4s ease, filter 0.4s ease;
+      opacity: 0.55;
+    }
+    .lights-on .headlights { opacity: 1; filter: drop-shadow(0 -6px 10px rgba(255,255,255,0.85)); }
+    .lights-on .taillights { opacity: 1; filter: drop-shadow(0 5px 10px rgba(255,45,35,0.9)); }
+
+    /* Boutons flottants façon écran Tesla */
+    .float-btn {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.1px;
+      cursor: pointer;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, border-color 0.25s ease, background 0.25s ease, opacity 0.25s ease;
+      z-index: 5;
+    }
+    .float-btn:active:not(:disabled) { transform: scale(0.93); }
+    .float-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .float-btn.active-cmd {
+      border-color: rgba(var(--accent-rgb), 0.9);
+      background: rgba(var(--accent-rgb), 0.28);
+      box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.4);
+    }
+
+    .float-btn .mini-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-light);
+      opacity: 0.85;
+    }
+
+    /* Positions précises autour de la Tesla */
+    .pos-frunk  { top: 2px; left: 50%; transform: translateX(-50%); }
+    .pos-frunk:active:not(:disabled) { transform: translateX(-50%) scale(0.93); }
+
+    .pos-trunk  { bottom: 2px; left: 50%; transform: translateX(-50%); }
+    .pos-trunk:active:not(:disabled) { transform: translateX(-50%) scale(0.93); }
+
+    .pos-fl     { top: 152px; left: 2px; }
+    .pos-fr     { top: 152px; right: 2px; }
+    .pos-rl     { top: 238px; left: 2px; }
+    .pos-rr     { top: 238px; right: 2px; }
+    .pos-charge { bottom: 48px; left: 6px; padding: 7px 11px; }
+
+    /* ==================== DOCK INFÉRIEUR (TESLA APP V4) ==================== */
+    .bottom-dock {
+      padding: 14px 20px 22px;
+      background: linear-gradient(180deg, rgba(17,17,20,0) 0%, rgba(17,17,20,0.92) 22%, #111114 100%);
+      z-index: 10;
+    }
+
+    /* Barre de raccourcis rapides circulaire (icônes minimalistes) */
+    .quick-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .quick-item {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      position: relative;
-      padding: 10px 20px;
-      background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 32%, transparent) 0%, transparent 68%);
-    }
-    .car-svg {
-      width: 195px;
-      max-height: 330px;
-      filter: drop-shadow(0 18px 28px rgba(0,0,0,0.75));
-      transition: transform 0.25s ease;
-    }
-    .car-hint { font-size: 11px; color: var(--muted); margin-top: 10px; letter-spacing: 0.4px; }
-
-    /* Panneau de commandes */
-    .controls {
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      border-radius: 28px 28px 0 0;
-      padding: 20px;
-    }
-    .section-label {
-      font-size: 11px; color: var(--muted); letter-spacing: 1.4px;
-      text-transform: uppercase; margin-bottom: 14px; display: flex; justify-content: space-between;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    .cmd-btn {
-      background: var(--card);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 16px;
-      padding: 16px 12px;
-      font-size: 14px;
+      gap: 7px;
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      font-size: 11px;
       font-weight: 500;
+      cursor: pointer;
+      padding: 4px 0;
+    }
+    .quick-item:disabled { opacity: 0.35; cursor: not-allowed; }
+    .quick-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      transition: all 0.2s ease;
+    }
+    .quick-item:active:not(:disabled) .quick-icon {
+      transform: scale(0.92);
+      background: rgba(var(--accent-rgb), 0.22);
+      border-color: rgba(var(--accent-rgb), 0.6);
+    }
+    .quick-item.is-connected .quick-icon {
+      color: var(--ok);
+      border-color: rgba(48, 209, 88, 0.4);
+      background: rgba(48, 209, 88, 0.1);
+    }
+
+    /* Carte d'état sécurité & cryptographie */
+    .security-card {
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 18px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .security-card:active { border-color: rgba(255,255,255,0.2); }
+    .sec-left { display: flex; align-items: center; gap: 12px; }
+    .sec-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.05);
+      display: grid;
+      place-items: center;
+      color: var(--text-dim);
+    }
+    .sec-badge.secured { color: var(--ok); background: rgba(48, 209, 88, 0.12); }
+    .sec-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
+    .sec-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    /* ==================== DYNAMIC TOAST (HAUT) ==================== */
+    #toast {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      background: rgba(28, 28, 34, 0.94);
+      color: #fff;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 200;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ==================== MODALS (PIN PAD & ADMIN) ==================== */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+    }
+    .overlay.open { display: flex; }
+    .overlay.center { align-items: center; padding: 20px; }
+
+    /* PIN Pad Tesla */
+    .pin-card {
+      width: 100%;
+      max-width: 330px;
+      background: #141418;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 28px;
+      padding: 26px 24px 22px;
+      text-align: center;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8);
+    }
+    .pin-card h2 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+    .pin-card p { margin: 0 0 20px; font-size: 12.5px; color: var(--text-dim); }
+    .pin-dots {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .pin-dots.shake { animation: shake 0.35s ease; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+    .pin-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      transition: all 0.15s ease;
+    }
+    .pin-dot.filled {
+      background: #fff;
+      border-color: #fff;
+      transform: scale(1.1);
+    }
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      justify-items: center;
+    }
+    .key-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 23px;
+      font-weight: 500;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.12s, transform 0.1s;
+    }
+    .key-btn:active { background: rgba(255, 255, 255, 0.18); transform: scale(0.94); }
+    .key-btn.ghost { background: transparent; border-color: transparent; font-size: 14px; color: var(--text-dim); }
+
+    /* Sheet Admin */
+    .sheet {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #121216;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 28px 28px 0 0;
+      padding: 20px 22px 30px;
+    }
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.18);
+      margin: 0 auto 16px;
+    }
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .sheet-header h2 { margin: 0; font-size: 19px; font-weight: 600; }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin: 18px 0 8px;
+    }
+    .input-box {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #0a0a0c;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-box:focus { border-color: var(--accent-light); }
+
+    .vin-badge {
+      margin-top: 7px;
+      font-size: 12px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .swatch {
+      aspect-ratio: 1;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      position: relative;
+      transition: transform 0.2s, border-color 0.2s;
+      box-shadow: inset 0 3px 6px rgba(255, 255, 255, 0.25), inset 0 -3px 6px rgba(0, 0, 0, 0.45);
+    }
+    .swatch.active {
+      border-color: #fff;
+      transform: scale(1.14);
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.35), inset 0 3px 6px rgba(255, 255, 255, 0.25);
+    }
+
+    .toggle-card {
+      background: #19191f;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 13px 15px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 14px;
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    .toggle-row small { display: block; font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+    /* Switch iOS */
+    .ios-switch {
+      appearance: none;
+      width: 46px;
+      height: 26px;
+      border-radius: 999px;
+      background: #33333a;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.25s;
+      flex-shrink: 0;
+    }
+    .ios-switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+    }
+    .ios-switch:checked { background: var(--ok); }
+    .ios-switch:checked::after { transform: translateX(20px); }
+
+    .btn-block {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
+      transition: transform 0.12s, opacity 0.2s;
+    }
+    .btn-block:active { transform: scale(0.98); }
+    .btn-tesla { background: #fff; color: #000; }
+    .btn-nfc {
+      background: rgba(var(--accent-rgb), 0.16);
+      color: #fff;
+      border: 1px solid rgba(var(--accent-rgb), 0.55);
+    }
+
+    details.debug-wrap {
+      margin-top: 16px;
+      background: #0a0a0d;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 10px 14px;
+    }
+    details.debug-wrap summary {
+      font-size: 12px;
+      color: var(--text-dim);
       cursor: pointer;
-      transition: transform 0.1s, border-color 0.2s, opacity 0.2s;
+      font-weight: 500;
     }
-    .cmd-btn:active:not(:disabled) { transform: scale(0.96); border-color: var(--accent); }
-    .cmd-btn:disabled { opacity: 0.38; cursor: not-allowed; }
-    .cmd-btn.full { grid-column: span 2; }
-    .cmd-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-
-    /* Toast */
-    #toast {
-      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(90px);
-      background: #2c2c34; color: #fff; padding: 12px 18px; border-radius: 14px;
-      font-size: 13px; border: 1px solid var(--border); transition: 0.3s; z-index: 100;
-      max-width: 90%; text-align: center;
-    }
-    #toast.show { transform: translateX(-50%) translateY(0); }
-
-    /* Modal Admin */
-    .modal {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
-      display: none; align-items: flex-end; justify-content: center; z-index: 50;
-      backdrop-filter: blur(6px);
-    }
-    .modal.open { display: flex; }
-    .modal-body {
-      background: var(--panel); width: 100%; max-width: 520px; max-height: 90dvh;
-      overflow-y: auto; border-radius: 26px 26px 0 0; padding: 22px;
-      border-top: 1px solid var(--border);
-    }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-    .modal-header h2 { margin: 0; font-size: 18px; }
-    label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.8px; }
-    input[type="text"], input[type="password"] {
-      width: 100%; padding: 12px 14px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--bg); color: var(--text);
-      font-size: 15px; outline: none;
-    }
-    input:focus { border-color: var(--accent); }
-    .swatches { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
-    .swatch {
-      width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
-      border: 2px solid rgba(255,255,255,0.2); transition: 0.2s;
-    }
-    .swatch.active { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 12px rgba(255,255,255,0.35); }
-    .toggle-row {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 14px;
-    }
-    .action-btn {
-      width: 100%; padding: 14px; border-radius: 14px; border: none;
-      font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 12px;
-    }
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
     .log-box {
-      margin-top: 14px; background: #070709; border: 1px solid var(--border);
-      border-radius: 12px; padding: 10px; font-family: monospace; font-size: 11px;
-      color: #9be5a8; max-height: 150px; overflow-y: auto; white-space: pre-wrap;
+      margin-top: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #7ee787;
+      max-height: 150px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.45;
     }
   </style>
 </head>
 <body>
 
+<div class="app-shell">
+  <!-- HEADER -->
   <header>
-    <div class="title">
-      <h1 id="carTitle">Ma Tesla</h1>
-      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Déconnecté</span></div>
+    <div class="vehicle-info">
+      <h1 id="carTitle">Model Y</h1>
+      <div class="vehicle-sub">
+        <span class="status-pill" id="statusPill">
+          <span class="status-dot"></span>
+          <span id="statusText">Déconnecté</span>
+        </span>
+        <span id="modelMeta" style="font-size:12px;"></span>
+      </div>
     </div>
     <div class="header-actions">
-      <button class="icon-btn" id="btnConnect" title="Connexion Bluetooth">ᛒ</button>
-      <button class="icon-btn" id="btnAdmin" title="Admin">⚙️</button>
+      <button class="icon-circle" id="btnConnectTop" aria-label="Connexion Bluetooth">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+        </svg>
+      </button>
+      <button class="icon-circle" id="btnAdminTop" aria-label="Configuration Admin">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
     </div>
   </header>
 
+  <!-- STUDIO STAGE INTERACTIF -->
   <main class="stage">
-    <!-- Silhouette Tesla vue de dessus interactive -->
-    <svg class="car-svg" viewBox="0 0 220 420" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1b222c"/>
-          <stop offset="50%" stop-color="#0a0d12"/>
-          <stop offset="100%" stop-color="#1d2430"/>
-        </linearGradient>
-      </defs>
-      <!-- Carrosserie (couleur dynamique) -->
-      <path id="carBody" fill="#b81d24" stroke="rgba(255,255,255,0.22)" stroke-width="2"
-        d="M110,16 C155,16 184,38 190,82 L194,160 L194,310 C192,364 176,396 110,404 C44,396 28,364 26,310 L26,160 L30,82 C36,38 65,16 110,16 Z"/>
-      <!-- Rétroviseurs -->
-      <path id="mirrorL" fill="#b81d24" d="M26,125 L8,132 L10,145 L26,142 Z"/>
-      <path id="mirrorR" fill="#b81d24" d="M194,125 L212,132 L210,145 L194,142 Z"/>
-      <!-- Pare-brise + Toit panoramique + Lunette arrière -->
-      <path fill="url(#glass)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"
-        d="M52,115 C74,98 146,98 168,115 L172,295 C154,344 66,344 48,295 Z"/>
-      <!-- Lignes capot & coffre -->
-      <path stroke="rgba(0,0,0,0.35)" stroke-width="2" fill="none" d="M46,105 Q110,88 174,105"/>
-      <path stroke="rgba(0,0,0,0.35)" stroke-width="2" fill="none" d="M48,348 Q110,362 172,348"/>
-      <!-- Phares -->
-      <path stroke="rgba(255,255,255,0.75)" stroke-width="3" stroke-linecap="round" fill="none" d="M48,40 Q62,28 76,30"/>
-      <path stroke="rgba(255,255,255,0.75)" stroke-width="3" stroke-linecap="round" fill="none" d="M172,40 Q158,28 144,30"/>
-      <!-- Feux arrière -->
-      <path stroke="#ff3b30" stroke-width="3" stroke-linecap="round" fill="none" d="M44,386 Q64,395 82,394"/>
-      <path stroke="#ff3b30" stroke-width="3" stroke-linecap="round" fill="none" d="M176,386 Q156,395 138,394"/>
-      <!-- Zones tactiles discrètes sur les 4 portes -->
-      <circle cx="24" cy="185" r="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.35)" style="cursor:pointer" onclick="triggerCmd('FL','Avant Gauche')"/>
-      <circle cx="196" cy="185" r="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.35)" style="cursor:pointer" onclick="triggerCmd('FR','Avant Droite')"/>
-      <circle cx="24" cy="268" r="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.35)" style="cursor:pointer" onclick="triggerCmd('RL','Arrière Gauche')"/>
-      <circle cx="196" cy="268" r="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.35)" style="cursor:pointer" onclick="triggerCmd('RR','Arrière Droite')"/>
-    </svg>
-    <div class="car-hint" id="bleHint">Configure ton VIN dans ⚙️ Admin</div>
+    <div class="studio-glow"></div>
+
+    <div class="stage-wrapper">
+      <!-- BOUTONS FLOTTANTS AUTOUR DU VÉHICULE -->
+      <button class="float-btn pos-frunk trunk-el" id="btn-FRUNK" disabled onclick="triggerCmd('FRUNK','Coffre Avant')">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14M6 12l2-5h8l2 5"/></svg>
+        Frunk
+      </button>
+
+      <button class="float-btn pos-fl" id="btn-FL" disabled onclick="triggerCmd('FL','Porte Avant Gauche')">
+        <span class="mini-dot"></span> Av. G
+      </button>
+
+      <button class="float-btn pos-fr" id="btn-FR" disabled onclick="triggerCmd('FR','Porte Avant Droite')">
+        Av. D <span class="mini-dot"></span>
+      </button>
+
+      <button class="float-btn pos-rl" id="btn-RL" disabled onclick="triggerCmd('RL','Porte Arrière Gauche')">
+        <span class="mini-dot"></span> Ar. G
+      </button>
+
+      <button class="float-btn pos-rr" id="btn-RR" disabled onclick="triggerCmd('RR','Porte Arrière Droite')">
+        Ar. D <span class="mini-dot"></span>
+      </button>
+
+      <button class="float-btn pos-charge charge-el" id="btn-CHARGE" disabled onclick="triggerCmd('CHARGE','Trappe de charge')" title="Ouvrir la trappe">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Trappe
+      </button>
+
+      <button class="float-btn pos-trunk trunk-el" id="btn-TRUNK" disabled onclick="triggerCmd('TRUNK','Coffre Arrière')">
+        Coffre
+      </button>
+
+      <!-- VISUEL STUDIO TESLA HAUTE FINITION (AVEC PORTES ANIMÉES) -->
+      <svg class="tesla-svg" id="teslaSvg" viewBox="0 0 320 500" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Peinture métallisée dynamique -->
+          <linearGradient id="paintGrad" x1="0" y1="0" x2="1" y2="0.35">
+            <stop offset="0%" id="gradDark1" stop-color="#5e0c10"/>
+            <stop offset="22%" id="gradMain1" stop-color="#b81d24"/>
+            <stop offset="50%" id="gradLight" stop-color="#e23840"/>
+            <stop offset="78%" id="gradMain2" stop-color="#b81d24"/>
+            <stop offset="100%" id="gradDark2" stop-color="#5e0c10"/>
+          </linearGradient>
+
+          <!-- Reflet vernis studio -->
+          <linearGradient id="clearcoat" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+            <stop offset="18%" stop-color="#ffffff" stop-opacity="0.06"/>
+            <stop offset="55%" stop-color="#000000" stop-opacity="0"/>
+            <stop offset="90%" stop-color="#ffffff" stop-opacity="0.14"/>
+            <stop offset="100%" stop-color="#000000" stop-opacity="0.3"/>
+          </linearGradient>
+
+          <!-- Toit panoramique en verre teinté -->
+          <linearGradient id="glassRoof" x1="0.1" y1="0" x2="0.9" y2="1">
+            <stop offset="0%" stop-color="#1e2530"/>
+            <stop offset="28%" stop-color="#080a0f"/>
+            <stop offset="52%" stop-color="#141a24"/>
+            <stop offset="78%" stop-color="#06080c"/>
+            <stop offset="100%" stop-color="#1c232e"/>
+          </linearGradient>
+
+          <!-- Reflet diagonal sur le pare-brise -->
+          <linearGradient id="windshieldSheen" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+            <stop offset="45%" stop-color="#ffffff" stop-opacity="0.02"/>
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+          </linearGradient>
+
+          <!-- Halo ouverture frunk / coffre -->
+          <radialGradient id="zonePulse" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.7"/>
+            <stop offset="55%" stop-color="#e23840" stop-opacity="0.35"/>
+            <stop offset="100%" stop-color="#e23840" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <!-- Ombre au sol douce -->
+        <ellipse cx="160" cy="256" rx="92" ry="214" fill="rgba(0,0,0,0.72)" filter="blur(8px)"/>
+
+        <!-- Rétroviseurs aérodynamiques -->
+        <path fill="url(#paintGrad)" stroke="rgba(255,255,255,0.2)" stroke-width="1" d="M84,160 L58,167 C55,169 56,178 61,179 L84,177 Z"/>
+        <path fill="url(#paintGrad)" stroke="rgba(255,255,255,0.2)" stroke-width="1" d="M236,160 L262,167 C265,169 264,178 259,179 L236,177 Z"/>
+
+        <!-- CARROSSERIE PRINCIPALE SCULPTÉE -->
+        <path fill="url(#paintGrad)" stroke="rgba(255,255,255,0.22)" stroke-width="1.3"
+          d="M160,34
+             C202,34 227,54 234,94
+             C239,124 239,154 238,184
+             L238,322
+             C239,356 237,396 229,424
+             C220,452 198,466 160,468
+             C122,466 100,452 91,424
+             C83,396 81,356 82,322
+             L82,184
+             C81,154 81,124 86,94
+             C93,54 118,34 160,34 Z"/>
+
+        <!-- Couche vernis clearcoat -->
+        <path fill="url(#clearcoat)" pointer-events="none"
+          d="M160,34 C202,34 227,54 234,94 C239,124 239,154 238,184 L238,322 C239,356 237,396 229,424 C220,452 198,466 160,468 C122,466 100,452 91,424 C83,396 81,356 82,322 L82,184 C81,154 81,124 86,94 C93,54 118,34 160,34 Z"/>
+
+        <!-- Nerfs du capot avant (design Tesla) -->
+        <path d="M112,52 C116,86 116,118 112,146" stroke="rgba(255,255,255,0.16)" stroke-width="1.4" fill="none"/>
+        <path d="M208,52 C204,86 204,118 208,146" stroke="rgba(255,255,255,0.16)" stroke-width="1.4" fill="none"/>
+        <!-- Jointure Frunk -->
+        <path d="M98,136 Q160,120 222,136" stroke="rgba(0,0,0,0.42)" stroke-width="1.4" fill="none"/>
+        <!-- Jointure Coffre -->
+        <path d="M100,418 Q160,432 220,418" stroke="rgba(0,0,0,0.45)" stroke-width="1.4" fill="none"/>
+        <!-- Becquet arrière -->
+        <path d="M102,452 Q160,463 218,452" stroke="rgba(255,255,255,0.22)" stroke-width="2" fill="none"/>
+
+        <!-- 4 PORTES INDIVIDUELLES ANIMÉES (pivotent vers l'extérieur) -->
+        <g id="door-FL" class="door-panel">
+          <path d="M84,168 L77,172 L77,258 L84,262 Z" fill="url(#paintGrad)" stroke="rgba(255,255,255,0.38)" stroke-width="1"/>
+          <line x1="80" y1="234" x2="80" y2="246" stroke="rgba(255,255,255,0.65)" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+        <g id="door-FR" class="door-panel">
+          <path d="M236,168 L243,172 L243,258 L236,262 Z" fill="url(#paintGrad)" stroke="rgba(255,255,255,0.38)" stroke-width="1"/>
+          <line x1="240" y1="234" x2="240" y2="246" stroke="rgba(255,255,255,0.65)" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+        <g id="door-RL" class="door-panel">
+          <path d="M84,266 L77,270 L77,352 L84,356 Z" fill="url(#paintGrad)" stroke="rgba(255,255,255,0.38)" stroke-width="1"/>
+          <line x1="80" y1="322" x2="80" y2="334" stroke="rgba(255,255,255,0.65)" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+        <g id="door-RR" class="door-panel">
+          <path d="M236,266 L243,270 L243,352 L236,356 Z" fill="url(#paintGrad)" stroke="rgba(255,255,255,0.38)" stroke-width="1"/>
+          <line x1="240" y1="322" x2="240" y2="334" stroke="rgba(255,255,255,0.65)" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+
+        <!-- TOIT PANORAMIQUE EN VERRE + PARE-BRISE + LUNETTE -->
+        <path fill="url(#glassRoof)" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"
+          d="M104,158
+             C126,136 194,136 216,158
+             L222,202 L222,340
+             C214,394 192,414 160,416
+             C128,414 106,394 98,340
+             L98,202 Z"/>
+        <!-- Reflet sur le pare-brise -->
+        <path fill="url(#windshieldSheen)" pointer-events="none"
+          d="M108,162 C128,142 192,142 212,162 L216,216 C180,204 140,204 104,216 Z"/>
+        <!-- Montants de toit discrets -->
+        <path d="M104,224 Q160,214 216,224" stroke="rgba(255,255,255,0.08)" stroke-width="1.2" fill="none"/>
+        <path d="M102,334 Q160,342 218,334" stroke="rgba(255,255,255,0.08)" stroke-width="1.2" fill="none"/>
+
+        <!-- Écran intérieur subtil visible par transparence -->
+        <rect x="148" y="182" width="24" height="14" rx="2.5" fill="rgba(160,205,255,0.18)" stroke="rgba(255,255,255,0.14)" stroke-width="0.6"/>
+
+        <!-- SIGNATURE LED PHARES AVANT -->
+        <g class="headlights">
+          <path d="M96,68 C104,50 116,44 130,43" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M224,68 C216,50 204,44 190,43" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+        </g>
+
+        <!-- SIGNATURE LED FEUX ARRIÈRE -->
+        <g class="taillights">
+          <path d="M95,436 C106,450 120,456 136,458" stroke="#ff2d20" stroke-width="3" stroke-linecap="round" fill="none"/>
+          <path d="M225,436 C214,450 200,456 184,458" stroke="#ff2d20" stroke-width="3" stroke-linecap="round" fill="none"/>
+        </g>
+
+        <!-- Trappe de charge (arrière gauche) -->
+        <circle id="chargeLed" cx="89" cy="404" r="4" fill="#30d158" opacity="0.25"/>
+
+        <!-- Halos d'activation Frunk / Coffre -->
+        <ellipse id="glow-FRUNK" class="zone-glow" cx="160" cy="88" rx="52" ry="36" fill="url(#zonePulse)"/>
+        <ellipse id="glow-TRUNK" class="zone-glow" cx="160" cy="436" rx="54" ry="26" fill="url(#zonePulse)"/>
+      </svg>
+    </div>
   </main>
 
-  <section class="controls">
-    <div class="section-label">
-      <span>Ouvrants Bluetooth</span>
-      <span id="sessionBadge">Session : inactive</span>
+  <!-- DOCK INFÉRIEUR FAÇON TESLA APP V4 -->
+  <section class="bottom-dock">
+    <div class="quick-bar">
+      <button class="quick-item" id="quickConnect" onclick="connectTesla()">
+        <div class="quick-icon">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+          </svg>
+        </div>
+        <span id="quickConnectLabel">Connecter</span>
+      </button>
+
+      <button class="quick-item cmd-quick" disabled onclick="triggerCmd('FL','Porte Conducteur')">
+        <div class="quick-icon">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7"></path>
+            <path d="M13 4l7 4v8l-7 4V4z"></path>
+            <line x1="16" y1="12" x2="16.01" y2="12"></line>
+          </svg>
+        </div>
+        <span>Conducteur</span>
+      </button>
+
+      <button class="quick-item cmd-quick trunk-el" disabled onclick="triggerCmd('TRUNK','Coffre Arrière')">
+        <div class="quick-icon">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 16h18v-3a4 4 0 0 0-4-4H9l-3 3H3v4z"></path>
+            <circle cx="7" cy="17" r="2"></circle>
+            <circle cx="17" cy="17" r="2"></circle>
+            <path d="M14 5l4 4"></path>
+          </svg>
+        </div>
+        <span>Coffre</span>
+      </button>
+
+      <button class="quick-item cmd-quick charge-el" disabled onclick="triggerCmd('CHARGE','Trappe de charge')">
+        <div class="quick-icon">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </div>
+        <span>Charge</span>
+      </button>
     </div>
-    <div class="grid" id="cmdGrid">
-      <button class="cmd-btn" data-cmd="FL" disabled onclick="triggerCmd('FL','Avant Gauche')"><span class="cmd-dot"></span>Avant Gauche</button>
-      <button class="cmd-btn" data-cmd="FR" disabled onclick="triggerCmd('FR','Avant Droite')"><span class="cmd-dot"></span>Avant Droite</button>
-      <button class="cmd-btn" data-cmd="RL" disabled onclick="triggerCmd('RL','Arrière Gauche')"><span class="cmd-dot"></span>Arrière Gauche</button>
-      <button class="cmd-btn" data-cmd="RR" disabled onclick="triggerCmd('RR','Arrière Droite')"><span class="cmd-dot"></span>Arrière Droite</button>
-      <button class="cmd-btn trunk-btn" data-cmd="FRUNK" disabled onclick="triggerCmd('FRUNK','Coffre Avant')">Coffre Avant</button>
-      <button class="cmd-btn trunk-btn" data-cmd="TRUNK" disabled onclick="triggerCmd('TRUNK','Coffre Arrière')">Coffre Arrière</button>
-      <button class="cmd-btn full charge-btn" data-cmd="CHARGE" disabled onclick="triggerCmd('CHARGE','Trappe de charge')">⚡ Ouvrir Trappe de charge</button>
+
+    <!-- Barre d'état sécurité / accès rapide Admin -->
+    <div class="security-card" onclick="openPinModal()">
+      <div class="sec-left">
+        <div class="sec-badge" id="secBadge">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="sec-title" id="secTitle">Clé Bluetooth locale</div>
+          <div class="sec-sub" id="secSub">Configure ton VIN dans Admin</div>
+        </div>
+      </div>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#636366" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"></polyline>
+      </svg>
     </div>
   </section>
+</div>
 
-  <!-- Modal Admin -->
-  <div class="modal" id="adminModal">
-    <div class="modal-body">
-      <div class="modal-header">
-        <h2>Configuration Admin</h2>
-        <button class="icon-btn" onclick="closeAdmin()">✕</button>
-      </div>
+<!-- MODAL CLAVIER PIN (FAÇON PIN TO DRIVE) -->
+<div class="overlay center" id="pinModal">
+  <div class="pin-card">
+    <h2>Accès Admin</h2>
+    <p>Code PIN requis (défaut : 0000)</p>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+    </div>
+    <div class="keypad">
+      <button class="key-btn" onclick="pinPress('1')">1</button>
+      <button class="key-btn" onclick="pinPress('2')">2</button>
+      <button class="key-btn" onclick="pinPress('3')">3</button>
+      <button class="key-btn" onclick="pinPress('4')">4</button>
+      <button class="key-btn" onclick="pinPress('5')">5</button>
+      <button class="key-btn" onclick="pinPress('6')">6</button>
+      <button class="key-btn" onclick="pinPress('7')">7</button>
+      <button class="key-btn" onclick="pinPress('8')">8</button>
+      <button class="key-btn" onclick="pinPress('9')">9</button>
+      <button class="key-btn ghost" onclick="closePinModal()">Annuler</button>
+      <button class="key-btn" onclick="pinPress('0')">0</button>
+      <button class="key-btn ghost" onclick="pinBack()">⌫</button>
+    </div>
+  </div>
+</div>
 
-      <label>Numéro VIN (17 caractères — détection auto du modèle)</label>
-      <input type="text" id="vinInput" maxlength="17" placeholder="ex: LRWYGCFS5PC000000" oninput="previewVin()" />
-      <div style="font-size:12px;color:var(--muted);margin-top:6px" id="vinPreview">Modèle détecté : —</div>
+<!-- MODAL ADMIN -->
+<div class="overlay" id="adminModal">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h2>Configuration véhicule</h2>
+      <button class="icon-circle" onclick="closeAdmin()" style="width:34px;height:34px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
 
-      <label>Couleur Tesla</label>
-      <div class="swatches" id="colorSwatches"></div>
+    <label class="field-label">Nom affiché (optionnel)</label>
+    <input type="text" class="input-box" id="nameInput" maxlength="24" placeholder="Laisser vide = nom auto depuis VIN" />
 
-      <label>Modules visibles</label>
+    <label class="field-label">Numéro VIN (17 caractères)</label>
+    <input type="text" class="input-box" id="vinInput" maxlength="17" placeholder="ex: LRWYGCFS5PC000000" oninput="previewVin()" style="text-transform:uppercase;letter-spacing:0.6px;" />
+    <div class="vin-badge">
+      <span id="vinDetected">Modèle : —</span>
+      <span id="vinLen">0 / 17</span>
+    </div>
+
+    <label class="field-label">Peinture carrosserie</label>
+    <div class="swatches" id="colorSwatches"></div>
+
+    <label class="field-label">Modules & Options</label>
+    <div class="toggle-card">
       <div class="toggle-row">
-        <span>Afficher Coffres (Avant / Arrière)</span>
-        <input type="checkbox" id="chkTrunks" checked />
+        <div>
+          <span>Mode Aperçu (sans voiture)</span>
+          <small>Active les animations sur PC / sans Bluetooth</small>
+        </div>
+        <input type="checkbox" class="ios-switch" id="chkDemo" />
+      </div>
+      <div class="toggle-row">
+        <span>Afficher Frunk & Coffre</span>
+        <input type="checkbox" class="ios-switch" id="chkTrunks" checked />
       </div>
       <div class="toggle-row">
         <span>Afficher Trappe de charge</span>
-        <input type="checkbox" id="chkCharge" checked />
+        <input type="checkbox" class="ios-switch" id="chkCharge" checked />
       </div>
       <div class="toggle-row">
-        <span>Scan Bluetooth élargi (si filtre nom bloqué)</span>
-        <input type="checkbox" id="chkWideScan" />
+        <div>
+          <span>Scan Bluetooth élargi</span>
+          <small>Si le filtrage par VIN ne trouve pas la voiture</small>
+        </div>
+        <input type="checkbox" class="ios-switch" id="chkWideScan" />
       </div>
-
-      <label>Code PIN Admin (défaut : 0000)</label>
-      <input type="password" id="pinInput" maxlength="8" placeholder="Nouveau code PIN" />
-
-      <button class="action-btn btn-outline" onclick="pairNfcKey()">📡 1. Appairer cet iPhone (Carte NFC)</button>
-      <button class="action-btn btn-primary" onclick="saveAdmin()">Enregistrer</button>
-
-      <label>Journal technique BLE (Debug)</label>
-      <div class="log-box" id="logBox">Prêt.\n</div>
     </div>
-  </div>
 
-  <div id="toast"></div>
+    <label class="field-label">Changer le code PIN (4 chiffres)</label>
+    <input type="password" inputmode="numeric" pattern="[0-9]*" class="input-box" id="pinInput" maxlength="4" placeholder="Laisser vide pour conserver l'actuel" />
+
+    <button class="btn-block btn-nfc" onclick="pairNfcKey()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+      Appairer cette Tesla avec ma carte NFC
+    </button>
+
+    <button class="btn-block btn-tesla" onclick="saveAdmin()">Enregistrer</button>
+
+    <details class="debug-wrap">
+      <summary>Journal technique Bluetooth (Debug)</summary>
+      <div class="log-box" id="logBox">Prêt.\n</div>
+    </details>
+  </div>
+</div>
+
+<div id="toast"></div>
 
 <script>
-// ==================== CONSTANTES TESLA BLE ====================
+// ==================== CONSTANTES TESLA BLE & PEINTURES ====================
 const TESLA_SERVICE = '00000211-b2d1-43f0-9b88-960cebf8b91e';
 const TESLA_TX      = '00000212-b2d1-43f0-9b88-960cebf8b91e';
 const TESLA_RX      = '00000213-b2d1-43f0-9b88-960cebf8b91e';
 
-const TESLA_COLORS = [
-  { name: 'Rouge Ultra', hex: '#b81d24' },
-  { name: 'Blanc Nacré', hex: '#e6e8ec' },
-  { name: 'Gris Quicksilver', hex: '#8c9298' },
-  { name: 'Gris Stealth', hex: '#3e424b' },
-  { name: 'Bleu Outremer', hex: '#1e3a8a' },
-  { name: 'Noir Uni', hex: '#1c1c20' },
+const TESLA_PAINTS = [
+  { id: 'red',    name: 'Rouge Ultra',      main: '#b81d24', light: '#e43d45', dark: '#590a0e', rgb: '184, 29, 36' },
+  { id: 'cherry', name: 'Midnight Cherry',  main: '#6b1224', light: '#992038', dark: '#2d060e', rgb: '130, 24, 46' },
+  { id: 'white',  name: 'Blanc Nacré',      main: '#dcdfe4', light: '#ffffff', dark: '#8d939c', rgb: '215, 220, 230' },
+  { id: 'silver', name: 'Quicksilver',      main: '#8a9199', light: '#c4cbd4', dark: '#484d54', rgb: '140, 148, 158' },
+  { id: 'stealth',name: 'Gris Stealth',     main: '#434852', light: '#686f7d', dark: '#1e2126', rgb: '90, 98, 112' },
+  { id: 'blue',   name: 'Bleu Outremer',    main: '#1b3b82', light: '#3560bd', dark: '#0b1a3d', rgb: '38, 86, 190' },
+  { id: 'black',  name: 'Noir Uni',         main: '#1d1e22', light: '#3a3d45', dark: '#09090b', rgb: '110, 115, 130' }
 ];
 
 let cfg = {
-  vin: '', color: '#b81d24', trunks: true, charge: true, wideScan: false, pin: '0000'
+  name: '', vin: '', paintId: 'red', trunks: true, charge: true, wideScan: false, demo: false, pin: '0000'
 };
 
 let bleDevice = null, txChar = null, rxChar = null;
 let rxBuffer = new Uint8Array(0);
-let session = null; // { carPubRaw, epoch, clockTime, counter, syncedAt, hmacKey }
+let session = null;
 let pendingResolve = null;
+let pinBuffer = '';
+let toastTimer = null;
 
-// ==================== OUTILS UI & LOGS ====================
+// ==================== LOGS, TOAST & DÉCODAGE VIN ====================
 function log(msg) {
   const box = document.getElementById('logBox');
-  const t = new Date().toLocaleTimeString();
+  const t = new Date().toLocaleTimeString('fr-FR');
   box.textContent += `[${t}] ${msg}\n`;
   box.scrollTop = box.scrollHeight;
 }
+
 function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 3200);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
 }
-function decodeModel(vin) {
+
+function decodeVinInfo(vin) {
   const v = (vin || '').trim().toUpperCase();
-  if (v.length < 4) return 'Ma Tesla';
-  const map = { '3': 'Tesla Model 3', 'Y': 'Tesla Model Y', 'S': 'Tesla Model S', 'X': 'Tesla Model X', 'C': 'Tesla Cybertruck' };
-  return map[v[3]] || 'Ma Tesla';
+  const models = { '3': 'Model 3', 'Y': 'Model Y', 'S': 'Model S', 'X': 'Model X', 'C': 'Cybertruck' };
+  const years  = { 'K': 2019, 'L': 2020, 'M': 2021, 'N': 2022, 'P': 2023, 'R': 2024, 'S': 2025, 'T': 2026, 'V': 2027 };
+  const model = v.length >= 4 && models[v[3]] ? models[v[3]] : 'Ma Tesla';
+  const year  = v.length >= 10 && years[v[9]] ? years[v[9]] : '';
+  return { model, year };
 }
+
 function toHex(u8) { return [...u8].map(b => b.toString(16).padStart(2, '0')).join(''); }
 function concatBytes(...arrs) {
-  const total = arrs.reduce((s, a) => s + a.length, 0);
-  const out = new Uint8Array(total);
+  const out = new Uint8Array(arrs.reduce((s, a) => s + a.length, 0));
   let off = 0;
   for (const a of arrs) { out.set(a, off); off += a.length; }
   return out;
 }
 
-// ==================== PROTOBUF MINI-MOTEUR ====================
+// ==================== MINI-MOTEUR PROTOBUF ====================
 function pbVarint(n) {
   let v = n >>> 0, out = [];
   while (v > 0x7f) { out.push((v & 0x7f) | 0x80); v >>>= 7; }
@@ -357,7 +1106,7 @@ function parsePb(bytes) {
   return fields;
 }
 
-// ==================== CRYPTOGRAPHIE WEBCRYPTO (P-256) ====================
+// ==================== CRYPTO WEBCRYPTO P-256 / ECDH / HMAC ====================
 async function computeBleName(vin) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(vin.trim().toUpperCase())));
   return 'S' + toHex(hash).slice(0, 16) + 'C';
@@ -373,11 +1122,12 @@ async function getOrCreateKeyPair() {
     return { priv, pub, pubRaw };
   }
   const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-  const privJwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
-  const pubJwk  = await crypto.subtle.exportKey('jwk', kp.publicKey);
-  localStorage.setItem('tesla_ecdh_jwk', JSON.stringify({ priv: privJwk, pub: pubJwk }));
+  localStorage.setItem('tesla_ecdh_jwk', JSON.stringify({
+    priv: await crypto.subtle.exportKey('jwk', kp.privateKey),
+    pub:  await crypto.subtle.exportKey('jwk', kp.publicKey)
+  }));
   const pubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
-  log('Nouvelle paire de clés P-256 générée localement.');
+  log('Clé ECDSA/ECDH P-256 générée et stockée localement.');
   return { priv: kp.privateKey, pub: kp.publicKey, pubRaw };
 }
 
@@ -386,24 +1136,93 @@ async function deriveHmacKey(carPubRaw) {
   const carPub = await crypto.subtle.importKey('raw', carPubRaw, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
   const sharedBits = await crypto.subtle.deriveBits({ name: 'ECDH', public: carPub }, priv, 256);
   const sha1 = new Uint8Array(await crypto.subtle.digest('SHA-1', sharedBits));
-  const K = sha1.slice(0, 16);
-  const kHmac = await crypto.subtle.importKey('raw', K, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const kHmac = await crypto.subtle.importKey('raw', sha1.slice(0, 16), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const cmdKeyRaw = await crypto.subtle.sign('HMAC', kHmac, new TextEncoder().encode('authenticated command'));
   return await crypto.subtle.importKey('raw', cmdKeyRaw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
 
-// ==================== COMMUNICATION BLE ====================
-function setConnectedUI(connected) {
-  document.getElementById('statusDot').classList.toggle('on', connected);
-  document.getElementById('btnConnect').classList.toggle('connected', connected);
-  document.getElementById('statusText').textContent = connected ? 'Connecté en Bluetooth' : 'Déconnecté';
-  document.querySelectorAll('.cmd-btn').forEach(b => b.disabled = !connected);
-  if (!connected) {
-    session = null;
-    document.getElementById('sessionBadge').textContent = 'Session : inactive';
+// ==================== ANIMATIONS VISUELLES VOITURE ====================
+function animateAction(target) {
+  const svg = document.getElementById('teslaSvg');
+  svg.classList.add('lights-on');
+  setTimeout(() => { if (!txChar && !cfg.demo) svg.classList.remove('lights-on'); }, 2200);
+
+  const btn = document.getElementById(`btn-${target}`);
+  if (btn) {
+    btn.classList.add('active-cmd');
+    setTimeout(() => btn.classList.remove('active-cmd'), 2800);
+  }
+
+  if (['FL', 'FR', 'RL', 'RR'].includes(target)) {
+    const door = document.getElementById(`door-${target}`);
+    door.classList.add('open');
+    setTimeout(() => door.classList.remove('open'), 3200);
+  } else if (target === 'FRUNK' || target === 'TRUNK') {
+    const glow = document.getElementById(`glow-${target}`);
+    glow.classList.add('active');
+    setTimeout(() => glow.classList.remove('active'), 2600);
+  } else if (target === 'CHARGE') {
+    const led = document.getElementById('chargeLed');
+    led.setAttribute('opacity', '1');
+    setTimeout(() => led.setAttribute('opacity', '0.25'), 3000);
   }
 }
 
+// ==================== GESTION ÉTAT CONNEXION ====================
+function refreshInteractiveState() {
+  const connected = !!txChar;
+  const active = connected || cfg.demo;
+
+  const pill = document.getElementById('statusPill');
+  const txt  = document.getElementById('statusText');
+  const btnTop = document.getElementById('btnConnectTop');
+  const qConn  = document.getElementById('quickConnect');
+  const qLabel = document.getElementById('quickConnectLabel');
+  const svg    = document.getElementById('teslaSvg');
+
+  pill.classList.remove('connected', 'demo');
+  if (connected) {
+    pill.classList.add('connected');
+    txt.textContent = 'Connecté BLE';
+    btnTop.classList.add('connected');
+    qConn.classList.add('is-connected');
+    qLabel.textContent = 'Connecté';
+    svg.classList.add('lights-on');
+  } else if (cfg.demo) {
+    pill.classList.add('demo');
+    txt.textContent = 'Mode Aperçu';
+    btnTop.classList.remove('connected');
+    qConn.classList.remove('is-connected');
+    qLabel.textContent = 'Connecter';
+    svg.classList.add('lights-on');
+  } else {
+    txt.textContent = 'Déconnecté';
+    btnTop.classList.remove('connected');
+    qConn.classList.remove('is-connected');
+    qLabel.textContent = 'Connecter';
+    svg.classList.remove('lights-on');
+  }
+
+  document.querySelectorAll('.float-btn, .cmd-quick').forEach(b => b.disabled = !active);
+
+  const secBadge = document.getElementById('secBadge');
+  const secTitle = document.getElementById('secTitle');
+  if (session) {
+    secBadge.classList.add('secured');
+    secTitle.textContent = 'Session ECDH P-256 chiffrée';
+  } else if (connected) {
+    secBadge.classList.remove('secured');
+    secTitle.textContent = 'BLE connecté • Clé à appairer';
+  } else if (cfg.demo) {
+    secBadge.classList.remove('secured');
+    secTitle.textContent = 'Mode Aperçu actif (simulation)';
+  } else {
+    secBadge.classList.remove('secured');
+    secTitle.textContent = 'Clé Bluetooth locale';
+  }
+}
+
+// ==================== COMMUNICATION BLE ====================
 async function sendFramed(payload) {
   if (!txChar) throw new Error('Bluetooth non connecté');
   const framed = new Uint8Array(2 + payload.length);
@@ -440,14 +1259,22 @@ function sendAndWait(payload, timeoutMs = 4500) {
 }
 
 async function connectTesla() {
+  if (bleDevice && bleDevice.gatt.connected) {
+    bleDevice.gatt.disconnect();
+    toast('Déconnecté de ta Tesla');
+    return;
+  }
   if (!navigator.bluetooth) {
-    toast('Ouvre cette page dans l’app Bluefy (iPhone) ou Chrome (Android)');
+    toast('Ouvre cette page dans Bluefy (iPhone) ou Chrome (Android)');
     return;
   }
   if (cfg.vin.length !== 17 && !cfg.wideScan) {
-    toast('Entre d’abord ton VIN (17 caractères) dans ⚙️ Admin');
+    toast('Configure ton VIN (17 caractères) dans Admin');
     return;
   }
+
+  const btnTop = document.getElementById('btnConnectTop');
+  btnTop.classList.add('scanning');
   try {
     const bleName = cfg.vin.length === 17 ? await computeBleName(cfg.vin) : '';
     log(`Scan BLE (${cfg.wideScan ? 'élargi' : bleName})...`);
@@ -456,7 +1283,11 @@ async function connectTesla() {
       : { filters: [{ name: bleName }], optionalServices: [TESLA_SERVICE] };
 
     bleDevice = await navigator.bluetooth.requestDevice(opts);
-    bleDevice.addEventListener('gattserverdisconnected', () => { setConnectedUI(false); log('Déconnecté.'); });
+    bleDevice.addEventListener('gattserverdisconnected', () => {
+      txChar = null; rxChar = null; session = null;
+      refreshInteractiveState();
+      log('Déconnecté.');
+    });
 
     const server = await bleDevice.gatt.connect();
     const service = await server.getPrimaryService(TESLA_SERVICE);
@@ -465,36 +1296,30 @@ async function connectTesla() {
     await rxChar.startNotifications();
     rxChar.addEventListener('characteristicvaluechanged', onRxData);
 
-    setConnectedUI(true);
-    toast('Connecté à ta Tesla !');
+    refreshInteractiveState();
+    toast('Connecté à ta Tesla');
     log('Connecté au service VCSEC.');
     await handshakeSession().catch(e => log('Handshake (normal avant appairage NFC) : ' + e.message));
+    refreshInteractiveState();
   } catch (e) {
-    log('Erreur connexion : ' + e.message);
-    toast('Connexion annulée ou échouée');
+    log('Connexion interrompue : ' + e.message);
+    toast('Connexion annulée ou hors de portée');
+  } finally {
+    btnTop.classList.remove('scanning');
   }
 }
 
-// ==================== HANDSHAKE & COMMANDES TESLA ====================
 async function handshakeSession() {
   const { pubRaw } = await getOrCreateKeyPair();
-  const routingAddr = crypto.getRandomValues(new Uint8Array(16));
-  const reqUuid = crypto.getRandomValues(new Uint8Array(16));
-
-  const toDest = pbFieldVarint(1, 2); // DOMAIN_VEHICLE_SECURITY = 2
-  const fromDest = pbFieldBytes(2, routingAddr);
-  const infoReq = pbFieldBytes(1, pubRaw);
-
   const routable = concatBytes(
-    pbFieldBytes(6, toDest),
-    pbFieldBytes(7, fromDest),
-    pbFieldBytes(14, infoReq),
-    pbFieldBytes(50, reqUuid)
+    pbFieldBytes(6, pbFieldVarint(1, 2)),
+    pbFieldBytes(7, pbFieldBytes(2, crypto.getRandomValues(new Uint8Array(16)))),
+    pbFieldBytes(14, pbFieldBytes(1, pubRaw)),
+    pbFieldBytes(50, crypto.getRandomValues(new Uint8Array(16)))
   );
-
   const reply = await sendAndWait(routable);
   const parsed = parsePb(reply);
-  if (!parsed[15]) throw new Error('Pas de SessionInfo reçue (clé non appairée ?)');
+  if (!parsed[15]) throw new Error('SessionInfo absente (appaire ta carte NFC)');
   const si = parsePb(parsed[15]);
   const hmacKey = await deriveHmacKey(si[2]);
   session = {
@@ -505,132 +1330,171 @@ async function handshakeSession() {
     syncedAt: Math.floor(Date.now() / 1000),
     hmacKey
   };
-  document.getElementById('sessionBadge').textContent = 'Session : chiffrée ✓';
-  log(`Session OK (counter=${session.counter}, clock=${session.clockTime})`);
+  log(`Session chiffrée OK (counter=${session.counter})`);
 }
 
 async function pairNfcKey() {
-  if (!txChar) { toast('Connecte-toi d’abord en Bluetooth (icône ᛒ)'); return; }
+  if (!txChar) { toast('Connecte-toi d’abord en Bluetooth'); return; }
   try {
     const { pubRaw } = await getOrCreateKeyPair();
-    const routingAddr = crypto.getRandomValues(new Uint8Array(16));
-    const reqUuid = crypto.getRandomValues(new Uint8Array(16));
-
-    // UnsignedMessage -> WhitelistOperation(16) -> addKeyToWhitelistAndAddPermissions(5)
     const pubKeyMsg = pbFieldBytes(1, pubRaw);
-    const permChange = concatBytes(pbFieldBytes(1, pubKeyMsg), pbFieldVarint(4, 2)); // ROLE_OWNER=2
-    const keyMeta = pbFieldVarint(1, 7); // KEY_FORM_FACTOR_IOS_DEVICE=7
-    const wlOp = concatBytes(pbFieldBytes(5, permChange), pbFieldBytes(6, keyMeta));
-    const unsignedMsg = pbFieldBytes(16, wlOp);
+    const permChange = concatBytes(pbFieldBytes(1, pubKeyMsg), pbFieldVarint(4, 2));
+    const keyMeta = pbFieldVarint(1, 7);
+    const unsignedMsg = pbFieldBytes(16, concatBytes(pbFieldBytes(5, permChange), pbFieldBytes(6, keyMeta)));
 
-    // RoutableMessage avec Present_Key
     const routable = concatBytes(
       pbFieldBytes(6, pbFieldVarint(1, 2)),
-      pbFieldBytes(7, pbFieldBytes(2, routingAddr)),
+      pbFieldBytes(7, pbFieldBytes(2, crypto.getRandomValues(new Uint8Array(16)))),
       pbFieldBytes(10, unsignedMsg),
       pbFieldBytes(13, concatBytes(pbFieldBytes(1, pbFieldBytes(1, pubRaw)), pbFieldBytes(2, new Uint8Array(0)))),
-      pbFieldBytes(50, reqUuid)
+      pbFieldBytes(50, crypto.getRandomValues(new Uint8Array(16)))
     );
 
     await sendFramed(routable);
-    toast('Pose ta carte NFC sur la console centrale !');
-    log('Requête d’appairage NFC envoyée.');
+    toast('Pose ta carte NFC sur la console centrale');
+    log('Requête AddKey (NFC) envoyée.');
   } catch (e) {
-    log('Erreur appairage : ' + e.message);
+    log('Erreur NFC : ' + e.message);
     toast('Erreur : ' + e.message);
   }
 }
 
 async function triggerCmd(target, label) {
+  if (!txChar && cfg.demo) {
+    animateAction(target);
+    toast(`Aperçu : ${label}`);
+    return;
+  }
   if (!txChar) { toast('Connecte-toi en Bluetooth d’abord'); return; }
+
   try {
-    if (!session) await handshakeSession();
+    if (!session) {
+      await handshakeSession();
+      refreshInteractiveState();
+    }
     const { pubRaw } = await getOrCreateKeyPair();
     const fieldMap = { FL: 1, FR: 2, RL: 3, RR: 4, TRUNK: 5, FRUNK: 6, CHARGE: 7 };
-    const fieldNum = fieldMap[target];
-
-    // ClosureMoveRequest (field 4 dans UnsignedMessage), OPEN = 3
-    const closureReq = pbFieldVarint(fieldNum, 3);
-    const unsignedMsg = pbFieldBytes(4, closureReq);
+    const unsignedMsg = pbFieldBytes(4, pbFieldVarint(fieldMap[target], 3));
 
     session.counter += 1;
     const elapsed = Math.floor(Date.now() / 1000) - session.syncedAt;
     const expiresAt = (session.clockTime + elapsed + 15) >>> 0;
 
-    // Metadata TLV pour HMAC_PERSONALIZED (tags triés 0..5 + 0xFF + payload)
     const vinBytes = new TextEncoder().encode(cfg.vin.trim().toUpperCase());
     const tlv = (tag, val) => concatBytes(new Uint8Array([tag, val.length]), val);
     const meta = concatBytes(
-      tlv(0, new Uint8Array([8])),      // SIGNATURE_TYPE_HMAC_PERSONALIZED = 8
-      tlv(1, new Uint8Array([2])),      // DOMAIN_VEHICLE_SECURITY = 2
-      tlv(2, vinBytes),                 // PERSONALIZATION = VIN
-      tlv(3, session.epoch),            // EPOCH
-      tlv(4, u32BE(expiresAt)),         // EXPIRES_AT
-      tlv(5, u32BE(session.counter)),   // COUNTER
+      tlv(0, new Uint8Array([8])),
+      tlv(1, new Uint8Array([2])),
+      tlv(2, vinBytes),
+      tlv(3, session.epoch),
+      tlv(4, u32BE(expiresAt)),
+      tlv(5, u32BE(session.counter)),
       new Uint8Array([0xff]),
       unsignedMsg
     );
 
     const tagBytes = new Uint8Array(await crypto.subtle.sign('HMAC', session.hmacKey, meta));
-
-    // SignatureData: signer_identity(1), HMAC_Personalized_data(8)
     const hmacData = concatBytes(
       pbFieldBytes(1, session.epoch),
       pbFieldVarint(2, session.counter),
       pbFieldFixed32(3, expiresAt),
       pbFieldBytes(4, tagBytes)
     );
-    const sigData = concatBytes(
-      pbFieldBytes(1, pbFieldBytes(1, pubRaw)),
-      pbFieldBytes(8, hmacData)
-    );
+    const sigData = concatBytes(pbFieldBytes(1, pbFieldBytes(1, pubRaw)), pbFieldBytes(8, hmacData));
 
-    const routingAddr = crypto.getRandomValues(new Uint8Array(16));
-    const reqUuid = crypto.getRandomValues(new Uint8Array(16));
     const routable = concatBytes(
       pbFieldBytes(6, pbFieldVarint(1, 2)),
-      pbFieldBytes(7, pbFieldBytes(2, routingAddr)),
+      pbFieldBytes(7, pbFieldBytes(2, crypto.getRandomValues(new Uint8Array(16)))),
       pbFieldBytes(10, unsignedMsg),
       pbFieldBytes(13, sigData),
-      pbFieldBytes(50, reqUuid)
+      pbFieldBytes(50, crypto.getRandomValues(new Uint8Array(16)))
     );
 
     await sendFramed(routable);
-    toast(`Commande envoyée : ${label}`);
+    animateAction(target);
+    toast(`${label} — ouvert`);
   } catch (e) {
     log(`Erreur ${target} : ${e.message}`);
     toast('Erreur : ' + e.message);
   }
 }
 
-// ==================== ADMIN & PERSISTANCE ====================
-function applyConfig() {
-  document.documentElement.style.setProperty('--accent', cfg.color);
-  document.getElementById('carBody').setAttribute('fill', cfg.color);
-  document.getElementById('mirrorL').setAttribute('fill', cfg.color);
-  document.getElementById('mirrorR').setAttribute('fill', cfg.color);
-  document.getElementById('carTitle').textContent = decodeModel(cfg.vin);
-  document.querySelectorAll('.trunk-btn').forEach(b => b.style.display = cfg.trunks ? 'flex' : 'none');
-  document.querySelectorAll('.charge-btn').forEach(b => b.style.display = cfg.charge ? 'flex' : 'none');
-
-  if (cfg.vin.length === 17) {
-    computeBleName(cfg.vin).then(name => {
-      document.getElementById('bleHint').textContent = `ID BLE ciblé : ${name}`;
-    });
-  } else {
-    document.getElementById('bleHint').textContent = 'Configure ton VIN dans ⚙️ Admin';
+// ==================== CLAVIER PIN ADMIN ====================
+function openPinModal() {
+  pinBuffer = '';
+  updatePinDots();
+  document.getElementById('pinModal').classList.add('open');
+}
+function closePinModal() {
+  document.getElementById('pinModal').classList.remove('open');
+}
+function updatePinDots() {
+  const dots = document.querySelectorAll('#pinDots .pin-dot');
+  dots.forEach((d, i) => d.classList.toggle('filled', i < pinBuffer.length));
+}
+function pinPress(digit) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += digit;
+  updatePinDots();
+  if (pinBuffer.length === 4) {
+    setTimeout(() => {
+      if (pinBuffer === cfg.pin) {
+        closePinModal();
+        openAdminSheet();
+      } else {
+        const dotsWrap = document.getElementById('pinDots');
+        dotsWrap.classList.add('shake');
+        setTimeout(() => {
+          dotsWrap.classList.remove('shake');
+          pinBuffer = '';
+          updatePinDots();
+        }, 360);
+      }
+    }, 120);
   }
 }
-
-function previewVin() {
-  const v = document.getElementById('vinInput').value.trim().toUpperCase();
-  document.getElementById('vinPreview').textContent = `Modèle détecté : ${decodeModel(v)} (${v.length}/17)`;
+function pinBack() {
+  pinBuffer = pinBuffer.slice(0, -1);
+  updatePinDots();
 }
 
-function openAdmin() {
-  const entered = prompt('Code PIN Admin :');
-  if (entered !== cfg.pin) { if (entered !== null) toast('Code PIN incorrect'); return; }
+// ==================== ADMIN & THÈME ====================
+function applyConfig() {
+  const paint = TESLA_PAINTS.find(p => p.id === cfg.paintId) || TESLA_PAINTS[0];
+  const root = document.documentElement.style;
+  root.setProperty('--accent', paint.main);
+  root.setProperty('--accent-light', paint.light);
+  root.setProperty('--accent-dark', paint.dark);
+  root.setProperty('--accent-rgb', paint.rgb);
+
+  document.getElementById('gradDark1').setAttribute('stop-color', paint.dark);
+  document.getElementById('gradMain1').setAttribute('stop-color', paint.main);
+  document.getElementById('gradLight').setAttribute('stop-color', paint.light);
+  document.getElementById('gradMain2').setAttribute('stop-color', paint.main);
+  document.getElementById('gradDark2').setAttribute('stop-color', paint.dark);
+
+  const info = decodeVinInfo(cfg.vin);
+  document.getElementById('carTitle').textContent = cfg.name.trim() || info.model;
+  document.getElementById('modelMeta').textContent = info.year ? `${info.model} • ${info.year}` : (cfg.name.trim() ? info.model : '');
+
+  document.querySelectorAll('.trunk-el').forEach(el => el.style.display = cfg.trunks ? '' : 'none');
+  document.querySelectorAll('.charge-el').forEach(el => el.style.display = cfg.charge ? '' : 'none');
+
+  if (cfg.vin.length === 17) {
+    computeBleName(cfg.vin).then(id => {
+      document.getElementById('secSub').textContent = `ID BLE : ${id}`;
+    });
+  } else {
+    document.getElementById('secSub').textContent = 'Appuie pour configurer ton VIN';
+  }
+
+  refreshInteractiveState();
+}
+
+function openAdminSheet() {
+  document.getElementById('nameInput').value = cfg.name;
   document.getElementById('vinInput').value = cfg.vin;
+  document.getElementById('chkDemo').checked = cfg.demo;
   document.getElementById('chkTrunks').checked = cfg.trunks;
   document.getElementById('chkCharge').checked = cfg.charge;
   document.getElementById('chkWideScan').checked = cfg.wideScan;
@@ -640,41 +1504,58 @@ function openAdmin() {
   document.getElementById('adminModal').classList.add('open');
 }
 
-function closeAdmin() { document.getElementById('adminModal').classList.remove('open'); }
+function closeAdmin() {
+  document.getElementById('adminModal').classList.remove('open');
+}
+
+function previewVin() {
+  const v = document.getElementById('vinInput').value.trim().toUpperCase();
+  const info = decodeVinInfo(v);
+  document.getElementById('vinDetected').textContent = `Détecté : ${info.model}${info.year ? ' (' + info.year + ')' : ''}`;
+  document.getElementById('vinLen').textContent = `${v.length} / 17`;
+}
 
 function renderSwatches() {
-  const container = document.getElementById('colorSwatches');
-  container.innerHTML = '';
-  TESLA_COLORS.forEach(c => {
+  const wrap = document.getElementById('colorSwatches');
+  wrap.innerHTML = '';
+  TESLA_PAINTS.forEach(p => {
     const el = document.createElement('div');
-    el.className = 'swatch' + (cfg.color === c.hex ? ' active' : '');
-    el.style.background = c.hex;
-    el.title = c.name;
-    el.onclick = () => { cfg.color = c.hex; renderSwatches(); applyConfig(); };
-    container.appendChild(el);
+    el.className = 'swatch' + (cfg.paintId === p.id ? ' active' : '');
+    el.style.background = `linear-gradient(135deg, ${p.light}, ${p.main} 55%, ${p.dark})`;
+    el.title = p.name;
+    el.onclick = () => {
+      cfg.paintId = p.id;
+      renderSwatches();
+      applyConfig();
+    };
+    wrap.appendChild(el);
   });
 }
 
 function saveAdmin() {
+  cfg.name = document.getElementById('nameInput').value.trim();
   cfg.vin = document.getElementById('vinInput').value.trim().toUpperCase();
+  cfg.demo = document.getElementById('chkDemo').checked;
   cfg.trunks = document.getElementById('chkTrunks').checked;
   cfg.charge = document.getElementById('chkCharge').checked;
   cfg.wideScan = document.getElementById('chkWideScan').checked;
+
   const newPin = document.getElementById('pinInput').value.trim();
-  if (newPin.length >= 4) cfg.pin = newPin;
-  localStorage.setItem('mytesla_cfg', JSON.stringify(cfg));
+  if (/^\d{4}$/.test(newPin)) cfg.pin = newPin;
+
+  localStorage.setItem('mytesla_cfg_v2', JSON.stringify(cfg));
   applyConfig();
   closeAdmin();
   toast('Configuration enregistrée');
 }
 
-// Initialisation
+// ==================== INIT ====================
 (function init() {
-  const saved = localStorage.getItem('mytesla_cfg');
+  const saved = localStorage.getItem('mytesla_cfg_v2');
   if (saved) cfg = { ...cfg, ...JSON.parse(saved) };
   applyConfig();
-  document.getElementById('btnConnect').onclick = connectTesla;
-  document.getElementById('btnAdmin').onclick = openAdmin;
+  document.getElementById('btnConnectTop').onclick = connectTesla;
+  document.getElementById('btnAdminTop').onclick = openPinModal;
 })();
 </script>
 </body>
